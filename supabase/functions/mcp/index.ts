@@ -17,7 +17,7 @@ const GATEWAY_URL =
   "https://qtevnmgyobilaanrzidq.supabase.co/functions/v1/agent-skills-gateway";
 const SKILLS_URL = "https://arxivsub.comfyai.app/skills";
 const PRICING_URL = "https://arxivsub.comfyai.app/pricing";
-const SERVER_VERSION = "0.1.1";
+const SERVER_VERSION = "0.1.2";
 const DEFAULT_PROTOCOL = "2025-06-18";
 
 const cors: Record<string, string> = {
@@ -45,7 +45,7 @@ const TOOLS = [
     description:
       "Search academic papers from arXiv and major AI/CV/ML/robotics/NLP conferences via arXivSub " +
       "(semantic + keyword). Use for 'find papers on X', 'latest research about Y', 'recent conference " +
-      "work on Z', or to start a literature review. Returns each paper's 6-part summary, authors + " +
+      "work on Z', or to start a literature review. Returns each paper's AI summary, authors + " +
       "affiliations, pdf_url, and github_url when code is available.",
     inputSchema: {
       type: "object",
@@ -156,15 +156,13 @@ const TOOLS = [
 // ---------------------------------------------------------------------------
 function segmentsOf(s: string): string[] {
   const seg = (s || "").split("<SEG>");
-  return seg.length === 11 ? seg.slice(1) : seg;
+  return seg.length === 11 || seg.length === 7 ? seg.slice(1) : seg;
 }
+// Summary parts [0..5] merged into one paragraph (some parts may be empty).
 function parseSummary(s: string) {
   const c = segmentsOf(s);
-  const g = (i: number) => (i < c.length ? c[i].trim() : "");
-  if (c.length < 6) {
-    return { what_about: (s || "").slice(0, 300), innovations: "", techniques: "", datasets: "", results: "", limitations: "" };
-  }
-  return { what_about: g(0), innovations: g(1), techniques: g(2), datasets: g(3), results: g(4), limitations: g(5) };
+  if (c.length < 6) return { summary: (s || "").replace(/<SEG>/g, " ").trim().slice(0, 300) };
+  return { summary: c.slice(0, 6).map((x) => x.trim()).filter((x) => x).join(" ") };
 }
 function parseSummaryWithAuthors(s: string) {
   const c = segmentsOf(s);

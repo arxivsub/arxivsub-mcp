@@ -106,48 +106,27 @@ async function callGateway(body: Record<string, unknown>): Promise<any> {
 
 // ---------------------------------------------------------------------------
 // Summary parsing — mirrors the bundled skill scripts so tool output matches.
-// summary_content is a <SEG>-delimited string. When it has 11 segments the
+// summary_content is a <SEG>-delimited string. With 7 or 11 segments the
 // first is a duplicated title and is dropped; otherwise the segments are used
 // as-is. Layout (0-indexed, after the optional drop):
-//   [0] what it's about  [1] innovations  [2] techniques
-//   [3] datasets         [4] results      [5] limitations
+//   [0..5] summary parts, some may be empty; returned merged as one paragraph
 //   [6] first_author     [7] first_aff    [8] last_author   [9] last_aff
 // ---------------------------------------------------------------------------
 function segmentsOf(summaryContent: string): string[] {
   const segments = (summaryContent || "").split("<SEG>");
-  return segments.length === 11 ? segments.slice(1) : segments;
+  return segments.length === 11 || segments.length === 7 ? segments.slice(1) : segments;
 }
 
 interface SummaryFields {
-  what_about: string;
-  innovations: string;
-  techniques: string;
-  datasets: string;
-  results: string;
-  limitations: string;
+  summary: string;
 }
 
 export function parseSummary(summaryContent: string): SummaryFields {
   const content = segmentsOf(summaryContent);
-  const g = (i: number) => (i < content.length ? content[i].trim() : "");
   if (content.length < 6) {
-    return {
-      what_about: (summaryContent || "").slice(0, 300),
-      innovations: "",
-      techniques: "",
-      datasets: "",
-      results: "",
-      limitations: "",
-    };
+    return { summary: (summaryContent || "").replace(/<SEG>/g, " ").trim().slice(0, 300) };
   }
-  return {
-    what_about: g(0),
-    innovations: g(1),
-    techniques: g(2),
-    datasets: g(3),
-    results: g(4),
-    limitations: g(5),
-  };
+  return { summary: content.slice(0, 6).map((c) => c.trim()).filter((c) => c).join(" ") };
 }
 
 interface AuthorTail {
@@ -237,7 +216,7 @@ function errorResult(e: unknown): ToolResult {
 // ---------------------------------------------------------------------------
 // Server + tools
 // ---------------------------------------------------------------------------
-const server = new McpServer({ name: "arxivsub", version: "0.1.1" });
+const server = new McpServer({ name: "arxivsub", version: "0.1.2" });
 
 const VENUES =
   "arxiv, CVPR, ICCV, ECCV, ICLR, ICML, NeurIPS, AAAI, MICCAI, CoRL, RSS, ACL, EMNLP, ICRA, IROS, IJCAI, SIGGRAPH, 'SIGGRAPH Asia'";
@@ -247,8 +226,8 @@ server.tool(
   "Search academic papers from arXiv and major AI/CV/ML/robotics/NLP conferences via arXivSub " +
     "(semantic + keyword search over a structured, summarized corpus). Use for 'find papers on X', " +
     "'latest research about Y', 'recent conference work on Z', or to start a literature review. " +
-    "Returns each paper with a 6-part summary (what it's about, innovations, techniques, datasets, " +
-    "results, limitations), authors + affiliations, pdf_url, and github_url when code is available.",
+    "Returns each paper with its AI summary, authors + affiliations, pdf_url, and github_url when " +
+    "code is available.",
   {
     query: z.string().describe("Natural-language search query, e.g. 'LLM safety alignment'."),
     locations: z

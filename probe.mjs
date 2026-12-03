@@ -43,6 +43,11 @@ for (const p of sd.papers.slice(0, 5)) {
   console.log(`     ${p.first_author} (${p.first_aff}) | code: ${p.github_url ? "yes" : "no"}`);
 }
 
+if (sd.papers[0]) {
+  console.log(`  fields: ${Object.keys(sd.papers[0]).join(", ")}`);
+  console.log(`  summary[0..160]: ${sd.papers[0].summary.slice(0, 160)}`);
+}
+
 const seed = sd.papers[0];
 if (seed) {
   const type = seed.source === "arxiv" ? "paper" : "ciiina";
@@ -59,6 +64,7 @@ if (seed) {
     for (const p of rd.papers.slice(0, 5)) {
       console.log(`  [${p.conference} ${p.year ?? ""}] ${p.title}`);
     }
+    if (rd.papers[0]) console.log(`  fields: ${Object.keys(rd.papers[0]).join(", ")}`);
   }
 }
 

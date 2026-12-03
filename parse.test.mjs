@@ -22,28 +22,34 @@ const seg11 =
 const seg10 =
   "What10<SEG>Innov10<SEG>Tech10<SEG>Data10<SEG>Res10<SEG>Lim10<SEG>Carol<SEG>CMU<SEG>Dan<SEG>Oxford";
 
-check("parseSummary drops the dup title on 11 segments", () => {
-  const s = parseSummary(seg11);
-  assert.equal(s.what_about, "What it's about");
-  assert.equal(s.innovations, "Innovations");
-  assert.equal(s.limitations, "Limitations");
+const merged11 = "What it's about Innovations Techniques Datasets Results Limitations";
+
+check("parseSummary drops the dup title on 11 segments and merges the parts", () => {
+  assert.deepEqual(parseSummary(seg11), { summary: merged11 });
 });
 
 check("parseSummary uses segments as-is on 10 segments", () => {
-  const s = parseSummary(seg10);
-  assert.equal(s.what_about, "What10");
-  assert.equal(s.limitations, "Lim10");
+  assert.equal(parseSummary(seg10).summary, "What10 Innov10 Tech10 Data10 Res10 Lim10");
+});
+
+check("parseSummary drops the dup title on 7 segments", () => {
+  assert.equal(parseSummary("T<SEG>a<SEG>b<SEG>c<SEG>d<SEG>e<SEG>f").summary, "a b c d e f");
+});
+
+check("parseSummary: one-paragraph rows (empty parts 2-6) return just the paragraph", () => {
+  const short = ["T", " One paragraph. ", "", "", "", "", "", "Alice", "MIT", "Bob", "Stanford"].join(" <SEG> ");
+  assert.equal(parseSummary(short).summary, "One paragraph.");
+  assert.equal(parseSummaryWithAuthors(short).last_aff, "Stanford");
 });
 
 check("parseSummary falls back for short/garbage input", () => {
-  const s = parseSummary("just a blurb, no segments");
-  assert.equal(s.what_about, "just a blurb, no segments");
-  assert.equal(s.innovations, "");
+  assert.deepEqual(parseSummary("just a blurb, no segments"), { summary: "just a blurb, no segments" });
+  assert.equal(parseSummary("").summary, "");
 });
 
 check("parseSummaryWithAuthors pulls the author tail (11 seg)", () => {
   const s = parseSummaryWithAuthors(seg11);
-  assert.equal(s.what_about, "What it's about");
+  assert.equal(s.summary, merged11);
   assert.equal(s.first_author, "Alice");
   assert.equal(s.first_aff, "MIT");
   assert.equal(s.last_author, "Bob");
@@ -74,7 +80,8 @@ check("shapeSearchPaper uses structured authors + maps fields", () => {
   assert.equal(out.last_aff, "Meta");
   assert.equal(out.github_url, "https://github.com/a/b");
   assert.deepEqual(out.keywords, ["LLM", "Safety"]);
-  assert.equal(out.what_about, "What it's about");
+  assert.equal(out.summary, merged11);
+  assert.equal(out.what_about, undefined);
 });
 
 check("shapeSearchPaper handles missing authors/keywords/github gracefully", () => {
@@ -87,7 +94,7 @@ check("shapeSearchPaper handles missing authors/keywords/github gracefully", () 
   assert.equal(out.first_author, "");
   assert.equal(out.github_url, null);
   assert.deepEqual(out.keywords, []);
-  assert.equal(out.what_about, "What10");
+  assert.equal(out.summary, "What10 Innov10 Tech10 Data10 Res10 Lim10");
 });
 
 check("shapeSimilarPaper maps type->source and reads author tail", () => {
@@ -106,7 +113,7 @@ check("shapeSimilarPaper maps type->source and reads author tail", () => {
   assert.equal(out.source, "conferences");
   assert.equal(out.first_author, "Alice");
   assert.equal(out.last_author, "Bob");
-  assert.equal(out.what_about, "What it's about");
+  assert.equal(out.summary, merged11);
 });
 
 console.log(`\n${passed} checks passed`);
